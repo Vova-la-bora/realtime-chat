@@ -12,7 +12,6 @@ import { PresenceService } from './services/presenceService';
 import { RateLimiter } from './services/rateLimiter';
 import { RoomFacade } from './services/roomFacade';
 import { RoomService } from './services/roomService';
-import { TokenManager } from './services/tokenManager';
 import { UserManager } from './services/userManager';
 import { RoomSubscriptions } from './ws/roomSubscriptions';
 
@@ -39,13 +38,13 @@ export class ServiceContainer {
     const userRepo = new UserRepository(pool);
     const roomRepo = new RoomRepository(pool);
     const messageRepo = new MessageRepository(pool);
-    const tokenManager = new TokenManager(new TokenRepository(pool));
+    const tokenRepo = new TokenRepository(pool);
     this.redis = redis;
     this.instanceId = instanceId;
     this.bus = new RoomBus(redis, instanceId, warn);
     this.rateLimiter = new RateLimiter(redis);
     this.presence = new PresenceService(redis, userRepo, roomRepo);
-    this.authService = new AuthService(userRepo, tokenManager);
+    this.authService = new AuthService(userRepo, tokenRepo);
     this.roomService = new RoomService(roomRepo, userRepo, this.presence);
     this.roomFacade = new RoomFacade(this.roomService);
     this.userManager = new UserManager(userRepo);

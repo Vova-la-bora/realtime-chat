@@ -5,7 +5,7 @@ import { pool } from '../src/db';
 import { UserRecord } from '../src/models';
 import type { UserRepository } from '../src/repositories/userRepository';
 import { AuthService } from '../src/services/authService';
-import type { TokenManager } from '../src/services/tokenManager';
+import type { TokenRepository } from '../src/repositories/tokenRepository';
 import { createTestApp, resetDb } from './helpers';
 
 // Тесты метода AuthService.register. Сгруппированы по приёмам тестирования
@@ -43,7 +43,7 @@ function createFakes() {
   const tokens = { save: vi.fn().mockResolvedValue(undefined) };
   const service = new AuthService(
     users as unknown as UserRepository,
-    tokens as unknown as TokenManager,
+    tokens as unknown as TokenRepository,
   );
   return { users, tokens, service };
 }
