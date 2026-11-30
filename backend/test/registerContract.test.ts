@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { UserRecord } from '../src/models';
 import type { UserRepository } from '../src/repositories/userRepository';
 import { AuthService } from '../src/services/authService';
-import type { TokenManager } from '../src/services/tokenManager';
+import type { TokenRepository } from '../src/repositories/tokenRepository';
 import { createTestApp, resetDb } from './helpers';
 
 // Контракт метода AuthService.register: это РЕГИСТРАЦИЯ нового пользователя с выдачей токенов,
@@ -39,7 +39,7 @@ function createFakes() {
   const tokens = { save: vi.fn().mockResolvedValue(undefined) };
   const service = new AuthService(
     users as unknown as UserRepository,
-    tokens as unknown as TokenManager,
+    tokens as unknown as TokenRepository,
   );
   return { users, tokens, service };
 }

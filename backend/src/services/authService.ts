@@ -7,7 +7,7 @@ import { UserMapper } from '../mappers';
 import { UserRecord } from '../models';
 import { UserRepository } from '../repositories/userRepository';
 import { Clock, PasswordPolicy, PublicUser, TokenExpiry } from '../utils';
-import { TokenManager } from './tokenManager';
+import { TokenRepository } from '../repositories/tokenRepository';
 
 // Срок жизни access-токена в секундах: 15 минут
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -20,9 +20,9 @@ export interface AuthResult {
 
 export class AuthService {
   public users: UserRepository;
-  public tokens: TokenManager;
+  public tokens: TokenRepository;
 
-  constructor(users: UserRepository, tokens: TokenManager) {
+  constructor(users: UserRepository, tokens: TokenRepository) {
     this.users = users;
     this.tokens = tokens;
   }

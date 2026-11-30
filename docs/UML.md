@@ -36,11 +36,6 @@ classDiagram
         +logout(rawToken)
         +verifyAccessToken(token)
     }
-    class TokenManager {
-        +save(userId, tokenHash, expiresAt)
-        +findActive(tokenHash)
-        +revoke(id)
-    }
     class RoomService {
         +createGroup(userId, name, type)
         +openDirect(userId, peerId)
@@ -129,6 +124,7 @@ classDiagram
         +save(userId, tokenHash, expiresAt)
         +findActive(tokenHash)
         +revoke(id)
+        +revokeByHash(tokenHash)
     }
 
     Routes ..> ServiceContainer : app.container
@@ -144,8 +140,7 @@ classDiagram
     ServiceContainer *-- RoomSubscriptions
 
     AuthService --> UserRepository
-    AuthService --> TokenManager
-    TokenManager --> TokenRepository
+    AuthService --> TokenRepository
     RoomService --> RoomRepository
     RoomService --> UserRepository
     RoomService --> PresenceService
