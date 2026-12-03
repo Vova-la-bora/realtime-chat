@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { withTransaction } from '../db';
 import { MemberRecord, RoomRecord } from '../models';
-import { DialogKeys, escapeLike } from '../utils';
+import { DirectKeyBuilder, escapeLike } from '../utils';
 import { BaseRepository } from './baseRepository';
 
 interface RoomRow {
@@ -102,7 +102,7 @@ export class RoomRepository extends BaseRepository<RoomRecord> {
 
   // Создаёт личный диалог; при гонке возвращает уже созданный
   async createDirect(userId: number, peerId: number): Promise<RoomRecord> {
-    const key = new DialogKeys().keyFor(userId, peerId);
+    const key = DirectKeyBuilder.build(userId, peerId);
     return withTransaction(async (client) => {
       const inserted = await client.query(
         "INSERT INTO rooms (type, created_by, direct_key) VALUES ('direct', $1, $2) ON CONFLICT (direct_key) DO NOTHING RETURNING *",
