@@ -57,11 +57,3 @@ export class DirectKeyBuilder {
     return a < b ? `${a}:${b}` : `${b}:${a}`;
   }
 }
-
-// Формирует ключ диалога для пары пользователей
-export class DialogKeys {
-  keyFor(firstUser: number, secondUser: number): string {
-    const ids = [firstUser, secondUser].sort((x, y) => x - y);
-    return ids.join(':');
-  }
-}
