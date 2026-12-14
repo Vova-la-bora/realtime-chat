@@ -15,6 +15,7 @@ import {
 import {
   deleteMessagePayload,
   editMessagePayload,
+  FrameEncoder,
   joinRoomPayload,
   leaveRoomPayload,
   markReadPayload,
@@ -22,13 +23,6 @@ import {
   toggleReactionPayload,
   typingPayload,
 } from './protocol';
-
-// Собирает исходящий кадр
-export class FrameBuilder {
-  build(kind: string, data: unknown): string {
-    return JSON.stringify({ type: kind, payload: data });
-  }
-}
 
 // Обработчик одного типа входящих событий
 export abstract class ChatEventHandler<E> {
@@ -104,7 +98,7 @@ export class SendMessageHandler extends ChatEventHandler<SendMessageEvent> {
       .getSession()
       .getSocket()
       .send(
-        new FrameBuilder().build('message_ack', {
+        FrameEncoder.encode('message_ack', {
           clientMsgId: event.clientMsgId,
           message: result.message,
         }),
