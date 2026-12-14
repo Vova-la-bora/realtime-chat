@@ -8,6 +8,7 @@ import { ServiceContainer } from '../container';
 import { AppError } from '../errors';
 import { ChatConnection } from './connection';
 import {
+  type ChatEventHandler,
   DeleteMessageHandler,
   EditMessageHandler,
   JoinRoomHandler,
@@ -22,6 +23,8 @@ import { BusMessage } from '../pubsub/roomBus';
 import { envelopeSchema, FrameEncoder } from './protocol';
 import { RoomSubscriptions } from './roomSubscriptions';
 
+type FrameHandler = Pick<ChatEventHandler<unknown>, 'execute'>;
+
 // Шлюз WebSocket: принимает подключения, проверяет токен, разбирает кадры,
 // раздаёт события обработчикам и рассылает ответы
 export class ChatGateway {
@@ -30,15 +33,7 @@ export class ChatGateway {
   public container: ServiceContainer;
   public subscriptions: RoomSubscriptions;
   public log: FastifyBaseLogger;
-  private joinHandler: JoinRoomHandler;
-  private leaveHandler: LeaveRoomHandler;
-  private sendHandler: SendMessageHandler;
-  private pingHandler: PingHandler;
-  private editHandler: EditMessageHandler;
-  private deleteHandler: DeleteMessageHandler;
-  private typingHandler: TypingHandler;
-  private markReadHandler: MarkReadHandler;
-  private reactionHandler: ToggleReactionHandler;
+  private readonly handlers: ReadonlyMap<string, FrameHandler>;
   private idleTimer: NodeJS.Timeout | null = null;
   // Фоновые задачи (учёт присутствия): при остановке дожидаемся их завершения
   private pendingTasks = new Set<Promise<unknown>>();
@@ -63,15 +58,17 @@ export class ChatGateway {
     this.subscriptions.onMembershipChange = (kind, roomId, userId) =>
       bus.publishMembership(kind, roomId, userId);
     this.wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-    this.joinHandler = new JoinRoomHandler(this);
-    this.leaveHandler = new LeaveRoomHandler(this);
-    this.sendHandler = new SendMessageHandler(this);
-    this.pingHandler = new PingHandler(this);
-    this.editHandler = new EditMessageHandler(this);
-    this.deleteHandler = new DeleteMessageHandler(this);
-    this.typingHandler = new TypingHandler(this);
-    this.markReadHandler = new MarkReadHandler(this);
-    this.reactionHandler = new ToggleReactionHandler(this);
+    this.handlers = new Map<string, FrameHandler>([
+      ['join_room', new JoinRoomHandler(this)],
+      ['leave_room', new LeaveRoomHandler(this)],
+      ['send_message', new SendMessageHandler(this)],
+      ['edit_message', new EditMessageHandler(this)],
+      ['delete_message', new DeleteMessageHandler(this)],
+      ['typing', new TypingHandler(this)],
+      ['mark_read', new MarkReadHandler(this)],
+      ['toggle_reaction', new ToggleReactionHandler(this)],
+      ['ping', new PingHandler(this)],
+    ]);
   }
 
   // Подключается к HTTP-серверу Fastify и запускает проверку неактивных подключений
@@ -261,83 +258,21 @@ export class ChatGateway {
     this.currentFrameType = null;
   }
 
-  private async dispatch(conn: ChatConnection, type: string, payload: unknown): Promise<void> {
-    switch (type) {
-      case 'join_room':
-        try {
-          const event = this.joinHandler.parse(payload);
-          await this.joinHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'leave_room':
-        try {
-          const event = this.leaveHandler.parse(payload);
-          await this.leaveHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'send_message':
-        try {
-          const event = this.sendHandler.parse(payload);
-          await this.sendHandler.handle(conn, event);
-        } catch (err) {
-          const ref = (payload as { clientMsgId?: unknown }).clientMsgId;
-          this.reportError(conn, err, typeof ref === 'string' ? ref : undefined);
-        }
-        break;
-      case 'edit_message':
-        try {
-          const event = this.editHandler.parse(payload);
-          await this.editHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'delete_message':
-        try {
-          const event = this.deleteHandler.parse(payload);
-          await this.deleteHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'typing':
-        try {
-          const event = this.typingHandler.parse(payload);
-          await this.typingHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'mark_read':
-        try {
-          const event = this.markReadHandler.parse(payload);
-          await this.markReadHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'toggle_reaction':
-        try {
-          const event = this.reactionHandler.parse(payload);
-          await this.reactionHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      case 'ping':
-        try {
-          const event = this.pingHandler.parse(payload);
-          await this.pingHandler.handle(conn, event);
-        } catch (err) {
-          this.reportError(conn, err);
-        }
-        break;
-      default:
-        this.sendError(conn, 'unknown_type', `Неизвестный тип события: ${type}`);
+  private async dispatch(
+    conn: ChatConnection,
+    type: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const handler = this.handlers.get(type);
+    if (!handler) {
+      this.sendError(conn, 'unknown_type', `Неизвестный тип события: ${type}`);
+      return;
+    }
+    try {
+      await handler.execute(conn, payload);
+    } catch (err) {
+      const ref = type === 'send_message' ? payload.clientMsgId : undefined;
+      this.reportError(conn, err, typeof ref === 'string' ? ref : undefined);
     }
   }
 

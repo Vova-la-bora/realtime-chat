@@ -38,6 +38,11 @@ export abstract class ChatEventHandler<E> {
     this.gateway = gateway;
   }
 
+  async execute(conn: ChatConnection, payload: unknown): Promise<void> {
+    const event = this.parse(payload);
+    await this.handle(conn, event);
+  }
+
   abstract parse(payload: unknown): E;
 
   abstract handle(conn: ChatConnection, event: E): Promise<void>;

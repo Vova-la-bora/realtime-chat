@@ -198,7 +198,7 @@ classDiagram
 
 ## 3. WebSocket: шлюз, подключения и обработчики событий
 
-`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Каждый тип события обрабатывает свой класс-наследник `ChatEventHandler`. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз.
+`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Шлюз выбирает обработчик из реестра по типу события. Общий метод `ChatEventHandler.execute` вызывает `parse` и `handle` нужного класса-наследника, а ошибки преобразует шлюз. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз.
 
 ```mermaid
 classDiagram
@@ -207,6 +207,8 @@ classDiagram
     class ChatGateway {
         +attach(server)
         +processFrame(conn, raw)
+        -handlers
+        -dispatch(conn, type, payload)
         +broadcast(roomId, except, type, payload)
         +broadcastToOthers(roomId, userId, type, payload)
         +sendFrame(conn, type, payload)
@@ -231,6 +233,7 @@ classDiagram
 
     class ChatEventHandler~E~ {
         <<abstract>>
+        +execute(conn, payload)
         +parse(payload) E
         +handle(conn, event)
     }
@@ -251,7 +254,7 @@ classDiagram
     ChatConnection *-- ChatSession
     RoomSubscriptions o-- ChatConnection : подписчики комнат
 
-    ChatGateway *-- ChatEventHandler : по одному на тип события
+    ChatGateway *-- ChatEventHandler : реестр по типу события
     ChatEventHandler --> ChatGateway
 
     ChatEventHandler <|-- JoinRoomHandler
@@ -366,7 +369,8 @@ sequenceDiagram
     actor B as Клиент на другом инстансе
 
     A->>GW: send_message (roomId, content, clientMsgId)
-    GW->>H: parse и handle
+    GW->>H: execute(conn, payload)
+    Note over H: parse(payload), затем handle(conn, event)
     H->>RL: allow (не более 20 за 10 секунд)
     RL-->>H: разрешено
     H->>MS: send(roomId, userId, content, clientMsgId)
