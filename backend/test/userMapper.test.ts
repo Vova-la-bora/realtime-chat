@@ -181,4 +181,49 @@ describe('UserMapper.toPublic: через HTTP и настоящую БД', () =
     expect(Object.keys(login.json().user).sort()).toEqual(PUBLIC_FIELDS);
     expect(login.body).not.toContain('argon2');
   });
+
+  it('профиль из GET me совпадает с публичным представлением при регистрации', async () => {
+    const register = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { username: 'carol', email: 'carol@example.com', password: 'password123' },
+    });
+    expect(register.statusCode).toBe(201);
+    const { user, accessToken } = register.json();
+
+    const profile = await app.inject({
+      method: 'GET',
+      url: '/api/users/me',
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    expect(profile.statusCode).toBe(200);
+    expect(profile.json()).toEqual({ user });
+    expect(Object.keys(profile.json().user).sort()).toEqual(PUBLIC_FIELDS);
+  });
+
+  it('PATCH me возвращает публичный профиль и сохраняет изменения для GET me', async () => {
+    const register = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { username: 'carol', email: 'carol@example.com', password: 'password123' },
+    });
+    expect(register.statusCode).toBe(201);
+    const { user, accessToken } = register.json();
+    const headers = { authorization: `Bearer ${accessToken}` };
+
+    const fields = { displayName: 'Кэрол', avatarUrl: 'https://example.com/avatar.png' };
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: '/api/users/me',
+      headers,
+      payload: fields,
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json()).toEqual({ user: { ...user, ...fields } });
+    expect(Object.keys(patch.json().user).sort()).toEqual(PUBLIC_FIELDS);
+
+    const profile = await app.inject({ method: 'GET', url: '/api/users/me', headers });
+    expect(profile.statusCode).toBe(200);
+    expect(profile.json()).toEqual(patch.json());
+  });
 });
