@@ -388,3 +388,27 @@ sequenceDiagram
     end
     H-->>A: message_ack (clientMsgId, message)
 ```
+
+## 6. Публичное представление пользователя
+
+Авторизация и маршруты собственного профиля используют один статический метод `UserMapper.toPublic`. Он возвращает семь публичных полей из `UserRecord` без хеша пароля. Поиск других пользователей по-прежнему формирует отдельный сокращённый ответ без email.
+
+```mermaid
+classDiagram
+    direction LR
+    class AuthService
+    class UsersRoutes {
+        <<module>>
+    }
+    class UserMapper {
+        +toPublic(user) PublicUser$
+    }
+    class UserRecord
+    class PublicUser {
+        <<interface>>
+    }
+    AuthService ..> UserMapper : register / login / refresh
+    UsersRoutes ..> UserMapper : GET / PATCH me
+    UserMapper ..> UserRecord : читает
+    UserMapper ..> PublicUser : возвращает
+```

@@ -1,18 +1,17 @@
 import { FastifyInstance } from 'fastify';
 import { AppError } from '../errors';
-import { ProfileFormatter } from '../mappers';
+import { UserMapper } from '../mappers';
 import { searchUsersSchema, updateProfileSchema } from '../schemas';
 
 export async function usersRoutes(app: FastifyInstance): Promise<void> {
   const manager = app.container.getUserManager();
-  const formatter = new ProfileFormatter();
 
   app.get('/api/users/me', async (request) => {
     const user = await manager.getById(request.userId);
     if (!user) {
       throw new AppError(404, 'user_not_found', 'Пользователь не найден');
     }
-    return { user: formatter.format(user) };
+    return { user: UserMapper.toPublic(user) };
   });
 
   app.patch('/api/users/me', async (request) => {
@@ -21,7 +20,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
     if (!user) {
       throw new AppError(404, 'user_not_found', 'Пользователь не найден');
     }
-    return { user: formatter.format(user) };
+    return { user: UserMapper.toPublic(user) };
   });
 
   // Поиск пользователей (email других людей не отдаётся)

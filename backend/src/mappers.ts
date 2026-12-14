@@ -15,18 +15,3 @@ export class UserMapper {
     };
   }
 }
-
-// Форматирует профиль для ответа API
-export class ProfileFormatter {
-  format(u: UserRecord): PublicUser {
-    return {
-      id: u.id,
-      username: u.username,
-      email: u.email,
-      displayName: u.displayName,
-      avatarUrl: u.avatarUrl,
-      lastSeenAt: u.lastSeenAt,
-      createdAt: u.createdAt,
-    };
-  }
-}
