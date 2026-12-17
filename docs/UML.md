@@ -6,7 +6,7 @@
 
 ## 1. Слои: маршруты, сервисы, репозитории
 
-Запрос идёт сверху вниз: маршрут Fastify берёт нужный сервис из `ServiceContainer`, сервис вызывает репозитории, репозитории выполняют SQL в PostgreSQL.
+Запрос идёт сверху вниз: маршрут Fastify берёт нужный сервис из `ServiceContainer`, сервис вызывает репозитории, репозитории выполняют SQL в PostgreSQL. HTTP-маршруты комнат используют `RoomService` напрямую.
 
 ```mermaid
 classDiagram
@@ -20,7 +20,6 @@ classDiagram
     class ServiceContainer {
         +getAuthService()
         +getRoomService()
-        +getRoomFacade()
         +getUserManager()
         +getMessageService()
         +getPresence()
@@ -45,12 +44,6 @@ classDiagram
         +listForUser(userId)
         +listPublic(query, cursor)
         +getMembers(roomId, requesterId)
-    }
-    class RoomFacade {
-        +createGroup()
-        +join()
-        +leave()
-        +listForUser()
     }
     class UserManager {
         +getById(id)
@@ -131,7 +124,6 @@ classDiagram
 
     ServiceContainer *-- AuthService
     ServiceContainer *-- RoomService
-    ServiceContainer *-- RoomFacade
     ServiceContainer *-- UserManager
     ServiceContainer *-- MessageService
     ServiceContainer *-- PresenceService
@@ -145,7 +137,6 @@ classDiagram
     RoomService --> UserRepository
     RoomService --> PresenceService
     RoomService --> RoomSubscriptions
-    RoomFacade --> RoomService
     UserManager --> UserRepository
     MessageService --> MessageRepository
     MessageService --> RoomRepository

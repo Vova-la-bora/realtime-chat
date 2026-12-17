@@ -13,15 +13,15 @@ function buildRoomJson(id: number, type: string, name: string | null, createdBy:
 }
 
 export async function roomsRoutes(app: FastifyInstance): Promise<void> {
-  const facade = app.container.getRoomFacade();
+  const roomService = app.container.getRoomService();
 
   app.get('/api/rooms', async (request) => {
-    return { items: await facade.listForUser(request.userId) };
+    return { items: await roomService.listForUser(request.userId) };
   });
 
   app.get('/api/rooms/public', async (request) => {
     const q = publicRoomsQuerySchema.parse(request.query);
-    const page = await facade.listPublic(q.query ?? '', q.cursor ?? null);
+    const page = await roomService.listPublic(q.query ?? '', q.cursor ?? null);
     return {
       items: page.rooms.map((r) => buildRoomJson(r.id, r.type, r.name, r.createdBy)),
       hasMore: page.hasMore,
@@ -31,7 +31,7 @@ export async function roomsRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/rooms', async (request, reply) => {
     const body = createRoomSchema.parse(request.body);
-    const room = await facade.createGroup(request.userId, body.name, body.type);
+    const room = await roomService.createGroup(request.userId, body.name, body.type);
     return reply
       .status(201)
       .send({ room: buildRoomJson(room.id, room.type, room.name, room.createdBy) });
@@ -39,26 +39,26 @@ export async function roomsRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/rooms/direct', async (request) => {
     const body = userIdBodySchema.parse(request.body);
-    const room = await facade.openDirect(request.userId, body.userId);
+    const room = await roomService.openDirect(request.userId, body.userId);
     return { room: buildRoomJson(room.id, room.type, room.name, room.createdBy) };
   });
 
   app.post('/api/rooms/:id/join', async (request) => {
     const { id } = idParamSchema.parse(request.params);
-    const room = await facade.join(id, request.userId);
+    const room = await roomService.join(id, request.userId);
     return { room: buildRoomJson(room.id, room.type, room.name, room.createdBy) };
   });
 
   app.post('/api/rooms/:id/leave', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    await facade.leave(id, request.userId);
+    await roomService.leave(id, request.userId);
     return reply.status(204).send();
   });
 
   app.post('/api/rooms/:id/invite', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
     const body = userIdBodySchema.parse(request.body);
-    await facade.invite(id, request.userId, body.userId);
+    await roomService.invite(id, request.userId, body.userId);
     return reply.status(204).send();
   });
 
@@ -79,6 +79,6 @@ export async function roomsRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/rooms/:id/members', async (request) => {
     const { id } = idParamSchema.parse(request.params);
-    return { items: await facade.getMembers(id, request.userId) };
+    return { items: await roomService.getMembers(id, request.userId) };
   });
 }
