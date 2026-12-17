@@ -10,7 +10,6 @@ import { MessageService } from './services/messageService';
 import { RoomBus } from './pubsub/roomBus';
 import { PresenceService } from './services/presenceService';
 import { RateLimiter } from './services/rateLimiter';
-import { RoomFacade } from './services/roomFacade';
 import { RoomService } from './services/roomService';
 import { UserManager } from './services/userManager';
 import { RoomSubscriptions } from './ws/roomSubscriptions';
@@ -19,7 +18,6 @@ import { RoomSubscriptions } from './ws/roomSubscriptions';
 export class ServiceContainer {
   private authService: AuthService;
   private roomService: RoomService;
-  private roomFacade: RoomFacade;
   private userManager: UserManager;
   private messageService: MessageService;
   private subscriptions: RoomSubscriptions;
@@ -46,7 +44,6 @@ export class ServiceContainer {
     this.presence = new PresenceService(redis, userRepo, roomRepo);
     this.authService = new AuthService(userRepo, tokenRepo);
     this.roomService = new RoomService(roomRepo, userRepo, this.presence);
-    this.roomFacade = new RoomFacade(this.roomService);
     this.userManager = new UserManager(userRepo);
     this.messageService = new MessageService(messageRepo, roomRepo, new ReactionRepository(pool));
     this.subscriptions = new RoomSubscriptions();
@@ -83,10 +80,6 @@ export class ServiceContainer {
 
   getRoomService(): RoomService {
     return this.roomService;
-  }
-
-  getRoomFacade(): RoomFacade {
-    return this.roomFacade;
   }
 
   getUserManager(): UserManager {
