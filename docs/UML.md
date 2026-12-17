@@ -198,7 +198,7 @@ classDiagram
 
 ## 3. WebSocket: шлюз, подключения и обработчики событий
 
-`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Шлюз выбирает обработчик из реестра по типу события. Общий метод `ChatEventHandler.execute` вызывает `parse` и `handle` нужного класса-наследника, а ошибки преобразует шлюз. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз.
+`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Шлюз выбирает обработчик из реестра по типу события. Общий метод `ChatEventHandler.execute` вызывает `parse` и `handle` нужного класса-наследника, а ошибки преобразует шлюз. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз. Шлюз и обработчик подтверждения отправки используют общий статический метод `FrameEncoder.encode` для сериализации исходящих кадров.
 
 ```mermaid
 classDiagram
@@ -246,6 +246,9 @@ classDiagram
     class MarkReadHandler
     class ToggleReactionHandler
     class PingHandler
+    class FrameEncoder {
+        +encode(type, payload) string$
+    }
 
     ChatGateway --> ServiceContainer
     ChatGateway --> RoomSubscriptions
@@ -266,6 +269,8 @@ classDiagram
     ChatEventHandler <|-- MarkReadHandler
     ChatEventHandler <|-- ToggleReactionHandler
     ChatEventHandler <|-- PingHandler
+    ChatGateway ..> FrameEncoder : исходящие кадры
+    SendMessageHandler ..> FrameEncoder : message_ack
 ```
 
 ## 4. Модели данных
@@ -386,6 +391,7 @@ sequenceDiagram
         R-->>GW2: событие комнаты
         GW2-->>B: new_message
     end
+    H->>H: FrameEncoder.encode(message_ack, payload)
     H-->>A: message_ack (clientMsgId, message)
 ```
 
