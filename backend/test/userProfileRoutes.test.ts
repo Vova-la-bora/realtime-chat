@@ -29,24 +29,24 @@ function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
   });
 }
 
-function createManager() {
+function createRepository() {
   return {
-    getById: vi.fn<(id: number) => Promise<UserRecord | null>>(),
+    findById: vi.fn<(id: number) => Promise<UserRecord | null>>(),
     updateProfile: vi.fn<(id: number, fields: ProfileFields) => Promise<UserRecord | null>>(),
     search: vi.fn<(query: string, excludeId: number, limit: number) => Promise<UserRecord[]>>(),
   };
 }
 
 describe('Маршруты профиля: модульные тесты с мок-объектами', () => {
-  let manager: ReturnType<typeof createManager>;
+  let repository: ReturnType<typeof createRepository>;
   let handlers: Map<string, Handler>;
 
   beforeEach(async () => {
-    manager = createManager();
+    repository = createRepository();
     handlers = new Map<string, Handler>();
     // Вместо HTTP-сервера сохраняем только переданные ему обработчики.
     const app = {
-      container: { getUserManager: () => manager },
+      container: { getUserRepository: () => repository },
       get: (url: string, handler: Handler) => handlers.set(`GET ${url}`, handler),
       patch: (url: string, handler: Handler) => handlers.set(`PATCH ${url}`, handler),
     };
@@ -63,7 +63,7 @@ describe('Маршруты профиля: модульные тесты с мо
 
   it('GET me возвращает ровно семь публичных полей и запрашивает нужного пользователя', async () => {
     const user = makeUser();
-    manager.getById.mockResolvedValue(user);
+    repository.findById.mockResolvedValue(user);
 
     expect(await invoke('GET /api/users/me', { userId: USER_ID })).toEqual({
       user: {
@@ -76,12 +76,12 @@ describe('Маршруты профиля: модульные тесты с мо
         createdAt: new Date('2026-01-01T00:00:00Z'),
       },
     });
-    expect(manager.getById).toHaveBeenCalledTimes(1);
-    expect(manager.getById).toHaveBeenCalledWith(USER_ID);
+    expect(repository.findById).toHaveBeenCalledTimes(1);
+    expect(repository.findById).toHaveBeenCalledWith(USER_ID);
   });
 
   it('GET me сохраняет null в необязательных полях', async () => {
-    manager.getById.mockResolvedValue(makeUser({
+    repository.findById.mockResolvedValue(makeUser({
       displayName: null,
       avatarUrl: null,
       lastSeenAt: null,
@@ -95,7 +95,7 @@ describe('Маршруты профиля: модульные тесты с мо
     const readHash = vi.fn(() => 'secret-hash');
     const user = Object.assign(makeUser(), { internalNote: 'private' });
     Object.defineProperty(user, 'passwordHash', { get: readHash });
-    manager.getById.mockResolvedValue(user);
+    repository.findById.mockResolvedValue(user);
 
     const result = await invoke('GET /api/users/me', { userId: USER_ID });
     expect(readHash).not.toHaveBeenCalled();
@@ -104,17 +104,17 @@ describe('Маршруты профиля: модульные тесты с мо
   });
 
   it('GET me возвращает user_not_found, если записи нет', async () => {
-    manager.getById.mockResolvedValue(null);
+    repository.findById.mockResolvedValue(null);
     await expect(invoke('GET /api/users/me', { userId: USER_ID })).rejects.toMatchObject({
       statusCode: 404,
       code: 'user_not_found',
     });
-    expect(manager.getById).toHaveBeenCalledTimes(1);
+    expect(repository.findById).toHaveBeenCalledTimes(1);
   });
 
   it('PATCH me принимает имя максимальной длины и возвращает обновлённый публичный профиль', async () => {
     const body = { displayName: 'x'.repeat(50), avatarUrl: 'https://example.com/new.png' };
-    manager.updateProfile.mockResolvedValue(makeUser(body));
+    repository.updateProfile.mockResolvedValue(makeUser(body));
 
     expect(await invoke('PATCH /api/users/me', { userId: USER_ID, body })).toEqual({
       user: {
@@ -126,50 +126,50 @@ describe('Маршруты профиля: модульные тесты с мо
         createdAt: new Date('2026-01-01T00:00:00Z'),
       },
     });
-    expect(manager.updateProfile).toHaveBeenCalledTimes(1);
-    expect(manager.updateProfile).toHaveBeenCalledWith(USER_ID, body);
+    expect(repository.updateProfile).toHaveBeenCalledTimes(1);
+    expect(repository.updateProfile).toHaveBeenCalledWith(USER_ID, body);
   });
 
   it('PATCH me позволяет очистить аватар через null', async () => {
     const body = { avatarUrl: null };
-    manager.updateProfile.mockResolvedValue(makeUser(body));
+    repository.updateProfile.mockResolvedValue(makeUser(body));
     expect(await invoke('PATCH /api/users/me', { userId: USER_ID, body })).toMatchObject({
       user: { avatarUrl: null },
     });
-    expect(manager.updateProfile).toHaveBeenCalledWith(USER_ID, body);
+    expect(repository.updateProfile).toHaveBeenCalledWith(USER_ID, body);
   });
 
   it('PATCH me с пустым телом сохраняет текущий профиль', async () => {
-    manager.updateProfile.mockResolvedValue(makeUser());
+    repository.updateProfile.mockResolvedValue(makeUser());
     expect(await invoke('PATCH /api/users/me', { userId: USER_ID, body: {} })).toMatchObject({
       user: { id: USER_ID, displayName: 'Боб' },
     });
-    expect(manager.updateProfile).toHaveBeenCalledTimes(1);
-    expect(manager.updateProfile).toHaveBeenCalledWith(USER_ID, {});
+    expect(repository.updateProfile).toHaveBeenCalledTimes(1);
+    expect(repository.updateProfile).toHaveBeenCalledWith(USER_ID, {});
   });
 
   it.each([
     { displayName: '' },
     { displayName: 'x'.repeat(51) },
     { avatarUrl: 'not-a-url' },
-  ])('PATCH me отклоняет некорректные данные %j до вызова менеджера', async (body) => {
+  ])('PATCH me отклоняет некорректные данные %j до вызова репозитория', async (body) => {
     await expect(invoke('PATCH /api/users/me', { userId: USER_ID, body })).rejects.toBeInstanceOf(
       ZodError,
     );
-    expect(manager.updateProfile).not.toHaveBeenCalled();
+    expect(repository.updateProfile).not.toHaveBeenCalled();
   });
 
   it('PATCH me возвращает user_not_found, если обновлять нечего', async () => {
-    manager.updateProfile.mockResolvedValue(null);
+    repository.updateProfile.mockResolvedValue(null);
     await expect(
       invoke('PATCH /api/users/me', { userId: USER_ID, body: { displayName: 'B' } }),
     ).rejects.toMatchObject({ statusCode: 404, code: 'user_not_found' });
-    expect(manager.updateProfile).toHaveBeenCalledTimes(1);
+    expect(repository.updateProfile).toHaveBeenCalledTimes(1);
   });
 
   it('поиск сохраняет ограниченный формат: не раскрывает email или хеш пароля', async () => {
     const peer = makeUser({ id: 8 });
-    manager.search.mockResolvedValue([peer]);
+    repository.search.mockResolvedValue([peer]);
 
     expect(await invoke('GET /api/users', { userId: USER_ID, query: { query: ' bob ' } })).toEqual({
       items: [{
@@ -180,15 +180,15 @@ describe('Маршруты профиля: модульные тесты с мо
         lastSeenAt: peer.lastSeenAt,
       }],
     });
-    expect(manager.search).toHaveBeenCalledTimes(1);
-    expect(manager.search).toHaveBeenCalledWith('bob', USER_ID, 20);
+    expect(repository.search).toHaveBeenCalledTimes(1);
+    expect(repository.search).toHaveBeenCalledWith('bob', USER_ID, 20);
   });
 
   it('поиск с отсутствующими результатами возвращает пустой список', async () => {
-    manager.search.mockResolvedValue([]);
+    repository.search.mockResolvedValue([]);
     expect(await invoke('GET /api/users', { userId: USER_ID, query: { query: 'none' } })).toEqual({
       items: [],
     });
-    expect(manager.search).toHaveBeenCalledTimes(1);
+    expect(repository.search).toHaveBeenCalledTimes(1);
   });
 });

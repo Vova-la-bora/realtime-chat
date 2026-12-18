@@ -6,7 +6,7 @@
 
 ## 1. Слои: маршруты, сервисы, репозитории
 
-Запрос идёт сверху вниз: маршрут Fastify берёт нужный сервис из `ServiceContainer`, сервис вызывает репозитории, репозитории выполняют SQL в PostgreSQL. HTTP-маршруты комнат используют `RoomService` напрямую.
+Маршруты Fastify получают зависимости из `ServiceContainer`. Сервисы выполняют бизнес-логику, репозитории выполняют SQL в PostgreSQL. HTTP-маршруты комнат используют `RoomService` напрямую; маршруты профиля и поиска пользователей вызывают `UserRepository` напрямую, так как отдельного поведения между ними нет.
 
 ```mermaid
 classDiagram
@@ -20,7 +20,7 @@ classDiagram
     class ServiceContainer {
         +getAuthService()
         +getRoomService()
-        +getUserManager()
+        +getUserRepository()
         +getMessageService()
         +getPresence()
         +getBus()
@@ -44,11 +44,6 @@ classDiagram
         +listForUser(userId)
         +listPublic(query, cursor)
         +getMembers(roomId, requesterId)
-    }
-    class UserManager {
-        +getById(id)
-        +updateProfile()
-        +search(query, excludeId, limit)
     }
     class MessageService {
         +send(roomId, userId, content, clientMsgId)
@@ -90,6 +85,7 @@ classDiagram
         +getUserByMail(email)
         +findByUsername(username)
         +create(username, email, hash, displayName)
+        +updateProfile(id, fields)
         +search(query, excludeId, limit)
     }
     class RoomRepository {
@@ -121,10 +117,11 @@ classDiagram
     }
 
     Routes ..> ServiceContainer : app.container
+    Routes ..> UserRepository : профиль и поиск
 
     ServiceContainer *-- AuthService
     ServiceContainer *-- RoomService
-    ServiceContainer *-- UserManager
+    ServiceContainer *-- UserRepository
     ServiceContainer *-- MessageService
     ServiceContainer *-- PresenceService
     ServiceContainer *-- RateLimiter
@@ -137,7 +134,6 @@ classDiagram
     RoomService --> UserRepository
     RoomService --> PresenceService
     RoomService --> RoomSubscriptions
-    UserManager --> UserRepository
     MessageService --> MessageRepository
     MessageService --> RoomRepository
     MessageService --> ReactionRepository
