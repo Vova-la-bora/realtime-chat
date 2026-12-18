@@ -3,7 +3,7 @@ import { FastifyInstance } from 'fastify';
 export async function healthRoutes(app: FastifyInstance): Promise<void> {
   app.get('/health', async (request, reply) => {
     try {
-      await app.container.getRoomService().getRepository().getPool().query('SELECT 1');
+      await app.container.checkDatabase();
       await app.container.getPresence().ping();
       // instance показывает, какой из инстансов ответил (удобно проверять балансировку)
       return { status: 'ok', instance: app.container.getInstanceId() };
