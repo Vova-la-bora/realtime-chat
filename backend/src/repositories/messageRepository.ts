@@ -1,5 +1,5 @@
 import { Pool } from 'pg';
-import { MessageRecord } from '../models';
+import { MessageRecord, SendMessageParams } from '../models';
 
 interface MessageRow {
   id: number;
@@ -39,11 +39,9 @@ export class MessageRepository {
   // Сохраняет сообщение. Повторная отправка с тем же clientMsgId не создаёт дубль:
   // возвращается уже сохранённое сообщение и duplicate = true
   async insertIdempotent(
-    roomId: number,
-    senderId: number,
-    content: string,
-    clientMsgId: string,
+    params: SendMessageParams,
   ): Promise<{ message: MessageRecord; duplicate: boolean }> {
+    const { roomId, senderId, content, clientMsgId } = params;
     const inserted = await this.pool.query<MessageRow>(
       `INSERT INTO messages (room_id, sender_id, client_msg_id, content)
        VALUES ($1, $2, $3, $4)

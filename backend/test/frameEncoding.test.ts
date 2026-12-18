@@ -115,7 +115,9 @@ describe('SendMessageHandler: подтверждение отправки с м�
     expect(allow).toHaveBeenCalledTimes(1);
     expect(allow).toHaveBeenCalledWith('rl:msg:3', 20, 10000);
     expect(persist).toHaveBeenCalledTimes(1);
-    expect(persist).toHaveBeenCalledWith(7, 3, message.content, CLIENT_MSG_ID);
+    expect(persist).toHaveBeenCalledWith({
+      roomId: 7, senderId: 3, content: message.content, clientMsgId: CLIENT_MSG_ID,
+    });
     expect(broadcast).toHaveBeenCalledTimes(1);
     expect(broadcast).toHaveBeenCalledWith(7, conn, 'new_message', { message });
     expect(socketSend).toHaveBeenCalledTimes(1);

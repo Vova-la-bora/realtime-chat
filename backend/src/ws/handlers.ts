@@ -85,9 +85,12 @@ export class SendMessageHandler extends ChatEventHandler<SendMessageEvent> {
         'Слишком много сообщений: не более 20 за 10 секунд',
       );
     }
-    const result = await this.gateway.container
-      .getMessageService()
-      .send(event.roomId, conn.userId, event.content, event.clientMsgId);
+    const result = await this.gateway.container.getMessageService().send({
+      roomId: event.roomId,
+      senderId: conn.userId,
+      content: event.content,
+      clientMsgId: event.clientMsgId,
+    });
     // Остальным подключениям комнаты (включая другие вкладки отправителя) уходит new_message.
     // Повторная отправка с тем же clientMsgId не рассылается второй раз.
     if (!result.duplicate) {

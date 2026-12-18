@@ -52,7 +52,7 @@ classDiagram
         +getMembers(roomId, requesterId)
     }
     class MessageService {
-        +send(roomId, userId, content, clientMsgId)
+        +send(params: SendMessageParams)
         +edit(messageId, userId, content)
         +remove(messageId, userId)
         +markRead(roomId, userId, messageId)
@@ -104,8 +104,15 @@ classDiagram
         +listForUser(userId)
         +markRead(roomId, userId, messageId)
     }
+    class SendMessageParams {
+        <<interface>>
+        roomId
+        senderId
+        content
+        clientMsgId
+    }
     class MessageRepository {
-        +insertIdempotent(roomId, userId, content, clientMsgId)
+        +insertIdempotent(params: SendMessageParams)
         +history(roomId, beforeId, limit)
         +search(roomId, query, beforeId, limit)
         +updateContent(id, content)
@@ -142,6 +149,8 @@ classDiagram
     RoomService --> PresenceService
     RoomService --> RoomSubscriptions
     MessageService --> MessageRepository
+    MessageService ..> SendMessageParams : передаёт
+    MessageRepository ..> SendMessageParams : читает
     MessageService --> RoomRepository
     MessageService --> ReactionRepository
     PresenceService --> UserRepository
@@ -381,6 +390,7 @@ sequenceDiagram
     participant H as SendMessageHandler
     participant RL as RateLimiter
     participant MS as MessageService
+    participant MR as MessageRepository
     participant DB as PostgreSQL
     participant L as Другие подключения комнаты (api1)
     participant BUS as RoomBus
@@ -393,10 +403,17 @@ sequenceDiagram
     Note over H: parse(payload), затем handle(conn, event)
     H->>RL: allow (не более 20 за 10 секунд)
     RL-->>H: разрешено
-    H->>MS: send(roomId, userId, content, clientMsgId)
+    Note over H,MS: SendMessageParams: roomId, senderId, content, clientMsgId
+    H->>MS: send(params)
     MS->>DB: проверка членства в комнате
-    MS->>DB: INSERT ON CONFLICT DO NOTHING
-    DB-->>MS: сохранённое сообщение
+    MS->>MR: insertIdempotent(params)
+    MR->>DB: INSERT ON CONFLICT DO NOTHING
+    DB-->>MR: сохранённое сообщение или конфликт
+    opt повторный clientMsgId
+        MR->>DB: SELECT исходного сообщения по senderId и clientMsgId
+        DB-->>MR: исходное сообщение
+    end
+    MR-->>MS: message и duplicate
     MS-->>H: message и признак duplicate
     alt это не повторная отправка
         H->>GW: broadcast(roomId, кроме отправителя, new_message)
