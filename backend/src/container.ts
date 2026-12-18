@@ -15,6 +15,7 @@ import { RoomSubscriptions } from './ws/roomSubscriptions';
 
 // Контейнер зависимостей: создаёт и хранит сервисы и репозитории
 export class ServiceContainer {
+  private readonly databasePool: Pool;
   private authService: AuthService;
   private roomService: RoomService;
   private readonly userRepository: UserRepository;
@@ -32,6 +33,7 @@ export class ServiceContainer {
     instanceId: string,
     warn: (err: unknown, message: string) => void,
   ) {
+    this.databasePool = pool;
     const userRepo = new UserRepository(pool);
     this.userRepository = userRepo;
     const roomRepo = new RoomRepository(pool);
@@ -47,6 +49,10 @@ export class ServiceContainer {
     this.messageService = new MessageService(messageRepo, roomRepo, new ReactionRepository(pool));
     this.subscriptions = new RoomSubscriptions();
     this.roomService.subscriptions = this.subscriptions;
+  }
+
+  async checkDatabase(): Promise<void> {
+    await this.databasePool.query('SELECT 1');
   }
 
   getSubscriptions(): RoomSubscriptions {

@@ -6,7 +6,7 @@
 
 ## 1. Слои: маршруты, сервисы, репозитории
 
-Маршруты Fastify получают зависимости из `ServiceContainer`. Сервисы выполняют бизнес-логику, репозитории выполняют SQL в PostgreSQL. HTTP-маршруты комнат используют `RoomService` напрямую; маршруты профиля и поиска пользователей вызывают `UserRepository` напрямую, так как отдельного поведения между ними нет.
+Маршруты Fastify получают зависимости из `ServiceContainer`. Сервисы выполняют бизнес-логику, репозитории выполняют SQL в PostgreSQL. HTTP-маршруты комнат используют `RoomService` напрямую; маршруты профиля и поиска пользователей вызывают `UserRepository` напрямую, так как отдельного поведения между ними нет. Маршрут `/health` проверяет PostgreSQL через `ServiceContainer.checkDatabase()`, не обращаясь к внутренним объектам сервиса комнат.
 
 ```mermaid
 classDiagram
@@ -18,6 +18,7 @@ classDiagram
     note for Routes "auth, users, rooms, health: HTTP-маршруты Fastify"
 
     class ServiceContainer {
+        +checkDatabase()
         +getAuthService()
         +getRoomService()
         +getUserRepository()
@@ -26,6 +27,11 @@ classDiagram
         +getBus()
         +getRateLimiter()
         +getSubscriptions()
+    }
+
+    class PgPool {
+        <<external>>
+        +query(sql)
     }
 
     class AuthService {
@@ -119,6 +125,7 @@ classDiagram
     Routes ..> ServiceContainer : app.container
     Routes ..> UserRepository : профиль и поиск
 
+    ServiceContainer --> PgPool : checkDatabase()
     ServiceContainer *-- AuthService
     ServiceContainer *-- RoomService
     ServiceContainer *-- UserRepository
