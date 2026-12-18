@@ -1,5 +1,5 @@
 import { AppError } from '../errors';
-import { MessageRecord } from '../models';
+import { MessageRecord, SendMessageParams } from '../models';
 import { MessageRepository } from '../repositories/messageRepository';
 import { ReactionJson, ReactionRepository } from '../repositories/reactionRepository';
 import { RoomRepository } from '../repositories/roomRepository';
@@ -91,17 +91,12 @@ export class MessageService {
   }
 
   // Отправка сообщения (вызывается из WebSocket). Права проверяются на каждую отправку.
-  async send(
-    roomId: number,
-    userId: number,
-    content: string,
-    clientMsgId: string,
-  ): Promise<{ message: MessageJson; duplicate: boolean }> {
-    const member = await this.rooms.getMember(roomId, userId);
+  async send(params: SendMessageParams): Promise<{ message: MessageJson; duplicate: boolean }> {
+    const member = await this.rooms.getMember(params.roomId, params.senderId);
     if (!member) {
       throw new AppError(403, 'not_a_member', 'Вы не участник этой комнаты');
     }
-    const saved = await this.messages.insertIdempotent(roomId, userId, content, clientMsgId);
+    const saved = await this.messages.insertIdempotent(params);
     return { message: this.formatMessage(saved.message), duplicate: saved.duplicate };
   }
 

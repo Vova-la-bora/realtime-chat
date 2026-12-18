@@ -39,6 +39,14 @@ export class MessageRecord {
   deletedAt: Date | null = null;
 }
 
+// Данные отправки сообщения, общие для сервиса и репозитория.
+export interface SendMessageParams {
+  readonly roomId: number;
+  readonly senderId: number;
+  readonly content: string;
+  readonly clientMsgId: string;
+}
+
 // Собеседник в личном диалоге
 export class PeerDto {
   id = 0;
