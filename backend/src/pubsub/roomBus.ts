@@ -1,15 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import Redis from 'ioredis';
 
+// Параметры доставки одинаковы для локальных подписчиков и рассылки через Redis.
+export interface RoomDeliveryOptions {
+  readonly exceptConnId: string | null;
+  readonly exceptUserId: number | null;
+  readonly dedupe: boolean;
+  readonly eventId?: string;
+}
+
 // Сообщение, которое инстансы передают друг другу через Redis Pub/Sub (канал room:<id>)
-export interface BusMessage {
+export interface BusMessage extends RoomDeliveryOptions {
   origin: string;
   eventId: string;
   type: string;
   payload: unknown;
-  exceptConnId: string | null;
-  exceptUserId: number | null;
-  dedupe: boolean;
 }
 
 // Изменение состава комнаты (канал chat:membership): остальные инстансы
@@ -86,11 +91,9 @@ export class RoomBus {
     roomId: number,
     type: string,
     payload: unknown,
-    exceptConnId: string | null,
-    exceptUserId: number | null,
-    dedupe: boolean,
-    eventId: string = randomUUID(),
+    options: RoomDeliveryOptions,
   ): void {
+    const { exceptConnId, exceptUserId, dedupe, eventId = randomUUID() } = options;
     const message: BusMessage = {
       origin: this.instanceId,
       eventId,

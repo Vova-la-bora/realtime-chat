@@ -70,7 +70,7 @@ classDiagram
         +allow(key, limit, windowMs)
     }
     class RoomBus {
-        +publishRoom(roomId, type, payload)
+        +publishRoom(roomId, type, payload, options)
         +publishMembership(kind, roomId, userId)
         +subscribeRoom(roomId)
     }
@@ -192,7 +192,7 @@ classDiagram
 
 ## 3. WebSocket: шлюз, подключения и обработчики событий
 
-`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Шлюз выбирает обработчик из реестра по типу события. Общий метод `ChatEventHandler.execute` вызывает `parse` и `handle` нужного класса-наследника, а ошибки преобразует шлюз. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз. Шлюз и обработчик подтверждения отправки используют общий статический метод `FrameEncoder.encode` для сериализации исходящих кадров.
+`ChatGateway` принимает кадры от клиентов, разбирает конверт `{ type, payload }` и передаёт событие нужному обработчику. Шлюз выбирает обработчик из реестра по типу события. Общий метод `ChatEventHandler.execute` вызывает `parse` и `handle` нужного класса-наследника, а ошибки преобразует шлюз. Рассылку подключениям комнаты и по шине между инстансами выполняет шлюз. Локальная доставка и публикация в Redis используют общий объект параметров `RoomDeliveryOptions`; формат сообщения `BusMessage` в Redis остаётся прежним. Шлюз и обработчик подтверждения отправки используют общий статический метод `FrameEncoder.encode` для сериализации исходящих кадров.
 
 ```mermaid
 classDiagram
@@ -203,6 +203,7 @@ classDiagram
         +processFrame(conn, raw)
         -handlers
         -dispatch(conn, type, payload)
+        -deliverLocal(roomId, type, payload, options)
         +broadcast(roomId, except, type, payload)
         +broadcastToOthers(roomId, userId, type, payload)
         +sendFrame(conn, type, payload)
@@ -223,7 +224,23 @@ classDiagram
         +connectionsOf(roomId)
     }
     class ServiceContainer
-    class RoomBus
+    class RoomBus {
+        +publishRoom(roomId, type, payload, options)
+    }
+    class RoomDeliveryOptions {
+        <<interface>>
+        exceptConnId
+        exceptUserId
+        dedupe
+        eventId
+    }
+    class BusMessage {
+        <<interface>>
+        origin
+        eventId
+        type
+        payload
+    }
 
     class ChatEventHandler~E~ {
         <<abstract>>
@@ -247,6 +264,10 @@ classDiagram
     ChatGateway --> ServiceContainer
     ChatGateway --> RoomSubscriptions
     ChatGateway --> RoomBus : публикует события комнаты
+    ChatGateway ..> RoomDeliveryOptions : параметры доставки
+    RoomBus ..> RoomDeliveryOptions : параметры публикации
+    RoomBus ..> BusMessage : конверт Redis
+    RoomDeliveryOptions <|-- BusMessage : расширяет
     ChatGateway o-- ChatConnection : подключения клиентов
     ChatConnection *-- ChatSession
     RoomSubscriptions o-- ChatConnection : подписчики комнат
@@ -380,7 +401,7 @@ sequenceDiagram
     alt это не повторная отправка
         H->>GW: broadcast(roomId, кроме отправителя, new_message)
         GW-->>L: new_message
-        GW->>BUS: publishRoom
+        GW->>BUS: publishRoom(roomId, type, payload, options)
         BUS->>R: PUBLISH room:roomId
         R-->>GW2: событие комнаты
         GW2-->>B: new_message

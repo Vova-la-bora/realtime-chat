@@ -19,7 +19,7 @@ import {
   ToggleReactionHandler,
   TypingHandler,
 } from './handlers';
-import { BusMessage } from '../pubsub/roomBus';
+import { BusMessage, RoomDeliveryOptions } from '../pubsub/roomBus';
 import { envelopeSchema, FrameEncoder } from './protocol';
 import { RoomSubscriptions } from './roomSubscriptions';
 
@@ -164,26 +164,27 @@ export class ChatGateway {
     const payload = presence.buildFrame(userId, online, lastSeenAt);
     // Одно событие уходит в каналы всех общих комнат; подключение, которое сидит сразу в
     // нескольких из них, получит его один раз (eventId)
-    const eventId = randomUUID();
+    const options: RoomDeliveryOptions = {
+      exceptConnId: null,
+      exceptUserId: userId,
+      dedupe: true,
+      eventId: randomUUID(),
+    };
     for (const roomId of roomIds) {
-      this.deliverLocal(roomId, 'presence_update', payload, null, userId, eventId);
-      this.container
-        .getBus()
-        .publishRoom(roomId, 'presence_update', payload, null, userId, true, eventId);
+      this.deliverLocal(roomId, 'presence_update', payload, options);
+      this.container.getBus().publishRoom(roomId, 'presence_update', payload, options);
     }
   }
 
-  // Доставка события локальным подключениям комнаты. exceptConnId и exceptUserId исключают
-  // получателей, dedupeId (если задан) не даёт отправить одно событие подключению дважды.
+  // Доставка события локальным подключениям с учётом исключений и дедупликации.
   private deliverLocal(
     roomId: number,
     type: string,
     payload: unknown,
-    exceptConnId: string | null,
-    exceptUserId: number | null,
-    dedupeId: string | null = null,
+    options: RoomDeliveryOptions,
   ): void {
-    const seen = dedupeId ? this.rememberEvent(dedupeId) : null;
+    const { exceptConnId, exceptUserId, dedupe, eventId } = options;
+    const seen = dedupe && eventId ? this.rememberEvent(eventId) : null;
     for (const conn of this.subscriptions.connectionsOf(roomId)) {
       if (conn.id === exceptConnId || conn.userId === exceptUserId) {
         continue;
@@ -216,14 +217,7 @@ export class ChatGateway {
 
   // Событие из канала комнаты, опубликованное другим инстансом
   private onBusMessage(roomId: number, message: BusMessage): void {
-    this.deliverLocal(
-      roomId,
-      message.type,
-      message.payload,
-      message.exceptConnId,
-      message.exceptUserId,
-      message.dedupe ? message.eventId : null,
-    );
+    this.deliverLocal(roomId, message.type, message.payload, message);
   }
 
   // Разбор кадра: JSON, затем конверт { type, payload }
@@ -303,14 +297,24 @@ export class ChatGateway {
   // Рассылает событие всем подключениям комнаты, кроме указанного: сначала локальным,
   // затем через Redis остальным инстансам
   broadcast(roomId: number, except: ChatConnection | null, type: string, payload: unknown): void {
-    this.deliverLocal(roomId, type, payload, except?.id ?? null, null);
-    this.container.getBus().publishRoom(roomId, type, payload, except?.id ?? null, null, false);
+    const options: RoomDeliveryOptions = {
+      exceptConnId: except?.id ?? null,
+      exceptUserId: null,
+      dedupe: false,
+    };
+    this.deliverLocal(roomId, type, payload, options);
+    this.container.getBus().publishRoom(roomId, type, payload, options);
   }
 
   // Рассылает событие всем подключениям комнаты, кроме подключений указанного пользователя
   broadcastToOthers(roomId: number, userId: number, type: string, payload: unknown): void {
-    this.deliverLocal(roomId, type, payload, null, userId);
-    this.container.getBus().publishRoom(roomId, type, payload, null, userId, false);
+    const options: RoomDeliveryOptions = {
+      exceptConnId: null,
+      exceptUserId: userId,
+      dedupe: false,
+    };
+    this.deliverLocal(roomId, type, payload, options);
+    this.container.getBus().publishRoom(roomId, type, payload, options);
   }
 
   // Клиент шлёт ping каждые 25 с; без активности дольше 60 с подключение закрывается
